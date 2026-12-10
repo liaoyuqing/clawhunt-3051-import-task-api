@@ -1,0 +1,26 @@
+# AC1 test_openapi.py | AC2 cancel-after-commit | AC3 rows?action=error | AC4 report format=xlsx
+$ python -m pytest -v ...
+============================= test session starts =============================
+collecting ... collected 19 items
+
+tests/test_openapi.py::test_all_eleven_endpoints_are_present PASSED      [  5%]
+tests/test_openapi.py::test_every_operation_is_tagged_imports PASSED     [ 10%]
+tests/test_openapi.py::test_every_operation_has_request_or_query_parameters PASSED [ 15%]
+tests/test_openapi.py::test_every_operation_has_a_response_model PASSED  [ 21%]
+tests/test_openapi.py::test_error_responses_use_the_error_envelope PASSED [ 26%]
+tests/test_openapi.py::test_async_operations_document_202 PASSED         [ 31%]
+tests/test_openapi.py::test_report_documents_both_formats PASSED         [ 36%]
+tests/test_openapi.py::test_page_size_is_capped_at_100 PASSED            [ 42%]
+tests/test_openapi.py::test_exported_file_matches_the_live_document PASSED [ 47%]
+tests/test_commit.py::test_commit_closes_the_batch_against_cancel PASSED [ 52%]
+tests/test_rows.py::test_rows_filter_action_error_returns_only_error_rows PASSED [ 57%]
+tests/test_report.py::test_json_report_describes_the_batch PASSED        [ 63%]
+tests/test_report.py::test_json_report_is_the_default_format PASSED      [ 68%]
+tests/test_report.py::test_xlsx_report_has_correct_content_type_and_filename PASSED [ 73%]
+tests/test_report.py::test_xlsx_report_is_a_valid_workbook_with_all_sections PASSED [ 78%]
+tests/test_report.py::test_xlsx_report_neutralises_formula_injection PASSED [ 84%]
+tests/test_report.py::test_report_rejects_unknown_format PASSED          [ 89%]
+tests/test_report.py::test_report_of_missing_batch_returns_404 PASSED    [ 94%]
+tests/test_report.py::test_report_after_rollback_records_rolled_back_rows PASSED [100%]
+
+============================= 19 passed in 30.39s =============================

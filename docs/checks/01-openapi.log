@@ -1,0 +1,13 @@
+$ python scripts/export_openapi.py
+wrote docs/api/openapi.json
+imports paths: 10
+  GET,POST /api/imports
+  GET     /api/imports/{batch_id}
+  POST    /api/imports/{batch_id}/cancel
+  POST    /api/imports/{batch_id}/commit
+  POST    /api/imports/{batch_id}/dry-run
+  PUT     /api/imports/{batch_id}/mapping
+  GET     /api/imports/{batch_id}/progress
+  GET     /api/imports/{batch_id}/report
+  POST    /api/imports/{batch_id}/rollback
+  GET     /api/imports/{batch_id}/rows

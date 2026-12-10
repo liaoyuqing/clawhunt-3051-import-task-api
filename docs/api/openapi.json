@@ -1,0 +1,3827 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Member space platform - import tasks",
+    "description": "REST interface of the historical data import tasks: upload, mapping confirmation, dry-run, commit, rollback and report download. Errors use the {code, message, detail} envelope.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/imports": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Create an import batch from an uploaded file",
+        "description": "Uploads a spreadsheet (.xlsx/.xlsm/.csv), parses it synchronously and returns the batch, every sheet it contains, the automatic column matching and the row counters. The batch starts in status `parsed`.",
+        "operationId": "create_import_api_imports_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_import_api_imports_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateImportResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The file was accepted and parsing continues in the background; poll GET /api/imports/{batch_id}."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "List import batches",
+        "description": "Filter by source type, status and creation time; page size is capped at 100.",
+        "operationId": "list_imports_api_imports_get",
+        "parameters": [
+          {
+            "name": "source_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SourceType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only batches of this source type.",
+              "title": "Source Type"
+            },
+            "description": "Only batches of this source type."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BatchStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only batches in this lifecycle status.",
+              "title": "Status"
+            },
+            "description": "Only batches in this lifecycle status."
+          },
+          {
+            "name": "created_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive lower bound of created_at (ISO 8601).",
+              "title": "Created From"
+            },
+            "description": "Inclusive lower bound of created_at (ISO 8601)."
+          },
+          {
+            "name": "created_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive upper bound of created_at (ISO 8601).",
+              "title": "Created To"
+            },
+            "description": "Inclusive upper bound of created_at (ISO 8601)."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "1-based page number.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "1-based page number."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items per page (maximum 100).",
+              "default": 20,
+              "title": "Page Size"
+            },
+            "description": "Items per page (maximum 100)."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchSummary_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Get one import batch",
+        "description": "Batch detail together with its row counters, sheets and effective mapping.",
+        "operationId": "get_import_api_imports__batch_id__get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/mapping": {
+      "put": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Confirm sheet and column mapping",
+        "description": "Selects the sheet to import and applies manual mapping corrections, then re-scores every preview row with the new mapping. Allowed while the batch is parsed, dry_run_ready or dry_run_failed.",
+        "operationId": "update_mapping_api_imports__batch_id__mapping_put",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/dry-run": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Start an asynchronous dry-run",
+        "description": "Queues a dry-run that re-validates every row; poll /progress and read the result from the batch detail.",
+        "operationId": "start_dry_run_api_imports__batch_id__dry_run_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Dry-run scheduled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/rows": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Preview parsed rows",
+        "description": "Paginated row preview with the proposed action, severity, issues and the diff against the existing record. Filter by action, severity or issue code.",
+        "operationId": "list_rows_api_imports__batch_id__rows_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RowAction"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only rows with this proposed action.",
+              "title": "Action"
+            },
+            "description": "Only rows with this proposed action."
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Severity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only rows with this severity.",
+              "title": "Severity"
+            },
+            "description": "Only rows with this severity."
+          },
+          {
+            "name": "issue_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only rows carrying this issue code.",
+              "title": "Issue Code"
+            },
+            "description": "Only rows carrying this issue code."
+          },
+          {
+            "name": "business_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the row with this business key.",
+              "title": "Business Key"
+            },
+            "description": "Only the row with this business key."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "1-based page number.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "1-based page number."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Items per page (maximum 200).",
+              "default": 50,
+              "title": "Page Size"
+            },
+            "description": "Items per page (maximum 200)."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/commit": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Commit the batch",
+        "description": "Queues the write of every create/update row. With skip_error_rows=false the command is rejected with 409 INVALID_STATE while the batch still has error rows.",
+        "operationId": "commit_import_api_imports__batch_id__commit_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/progress": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Poll job progress",
+        "description": "processed / total / percent plus the batch status; safe to poll while a job runs.",
+        "operationId": "get_progress_api_imports__batch_id__progress_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/rollback": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Roll back a committed batch",
+        "description": "Queues the reversal of every row written by the commit. Only allowed for committed batches; reason is mandatory.",
+        "operationId": "rollback_import_api_imports__batch_id__rollback_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RollbackResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/cancel": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Cancel a batch",
+        "description": "Only batches in parsed, dry_run_ready or dry_run_failed can be cancelled; anything else returns 409 INVALID_STATE.",
+        "operationId": "cancel_import_api_imports__batch_id__cancel_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{batch_id}/report": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Download the import report",
+        "description": "format=json returns the report document; format=xlsx streams a workbook with one sheet per section.",
+        "operationId": "get_report_api_imports__batch_id__report_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "xlsx"
+              ],
+              "type": "string",
+              "description": "json or xlsx.",
+              "default": "json",
+              "title": "Format"
+            },
+            "description": "json or xlsx."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JSON report, or an XLSX workbook when format=xlsx.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Principal lacks access to the organization or site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found inside the caller scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation not allowed in the current batch status (INVALID_STATE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Uploaded file exceeds the configured size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "File type or source type is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AcceptedResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Import batch id (UUID)."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Batch status right after the job was scheduled."
+          },
+          "task": {
+            "type": "string",
+            "title": "Task",
+            "description": "Name of the scheduled background task."
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Accepted At",
+            "description": "UTC timestamp at which the job was accepted."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Reason recorded with the request (rollback only)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "task",
+          "accepted_at"
+        ],
+        "title": "AcceptedResponse",
+        "description": "Returned by endpoints that schedule asynchronous work (HTTP 202)."
+      },
+      "BatchCounts": {
+        "properties": {
+          "total_rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "description": "Rows parsed from the file."
+          },
+          "create": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Create",
+            "description": "Rows that will create a new record."
+          },
+          "update": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Update",
+            "description": "Rows that will update an existing record."
+          },
+          "skip": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Skip",
+            "description": "Rows that are unchanged and will be skipped."
+          },
+          "error": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Error",
+            "description": "Rows that cannot be imported."
+          },
+          "warning": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Warning",
+            "description": "Rows carrying at least one warning issue."
+          },
+          "processed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Processed",
+            "description": "Rows already processed by the running job."
+          },
+          "committed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Committed",
+            "description": "Rows written by a commit."
+          },
+          "rolled_back": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rolled Back",
+            "description": "Rows reverted by a rollback."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total_rows",
+          "create",
+          "update",
+          "skip",
+          "error",
+          "warning",
+          "processed",
+          "committed",
+          "rolled_back"
+        ],
+        "title": "BatchCounts",
+        "description": "Aggregated row counters for a batch."
+      },
+      "BatchDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "org_id": {
+            "type": "string",
+            "title": "Org Id",
+            "description": "Owning organization id."
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id",
+            "description": "Owning site id."
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "description": "Business object described by the file."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Current lifecycle status."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "Original file name."
+          },
+          "file_size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "File Size",
+            "description": "File size in bytes."
+          },
+          "total_rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "description": "Rows parsed from the file."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "progress_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "description": "Coarse progress percentage."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Last status message, if any."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (UTC)."
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "User that created the batch."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp (UTC)."
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At",
+            "description": "Commit timestamp, if committed."
+          },
+          "rolled_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolled Back At",
+            "description": "Rollback timestamp, if rolled back."
+          },
+          "file_checksum": {
+            "type": "string",
+            "title": "File Checksum",
+            "description": "SHA-256 of the uploaded file."
+          },
+          "sheets": {
+            "items": {
+              "$ref": "#/components/schemas/SheetInfo"
+            },
+            "type": "array",
+            "title": "Sheets",
+            "description": "Sheets discovered in the workbook."
+          },
+          "mapping_preview": {
+            "items": {
+              "$ref": "#/components/schemas/MappingPreview"
+            },
+            "type": "array",
+            "title": "Mapping Preview",
+            "description": "Automatic mapping preview per sheet."
+          },
+          "selected_sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Sheet",
+            "description": "Sheet selected for import."
+          },
+          "column_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Column Mapping",
+            "description": "Effective workbook column to target field mapping."
+          },
+          "mapping_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Mapping Revision",
+            "description": "Number of times the mapping was confirmed."
+          },
+          "unmatched_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched Columns",
+            "description": "Required target fields still without a column."
+          },
+          "skip_error_rows": {
+            "type": "boolean",
+            "title": "Skip Error Rows",
+            "description": "Whether error rows were skipped at commit time."
+          },
+          "rollback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rollback Reason",
+            "description": "Reason recorded for the last rollback."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At",
+            "description": "Timestamp at which the last job finished."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "site_id",
+          "source_type",
+          "status",
+          "file_name",
+          "file_size",
+          "total_rows",
+          "counts",
+          "progress_percent",
+          "created_at",
+          "updated_at",
+          "file_checksum",
+          "sheets",
+          "mapping_preview",
+          "mapping_revision",
+          "skip_error_rows"
+        ],
+        "title": "BatchDetail",
+        "description": "Full batch representation returned by detail and mutation endpoints."
+      },
+      "BatchStatus": {
+        "type": "string",
+        "enum": [
+          "parsed",
+          "dry_run_ready",
+          "dry_run_failed",
+          "committing",
+          "committed",
+          "rolling_back",
+          "rolled_back",
+          "cancelled",
+          "failed"
+        ],
+        "title": "BatchStatus",
+        "description": "Lifecycle of an import batch.\n\n``parsed -> dry_run_ready | dry_run_failed``; ``dry_run_ready -> committing ->\ncommitted``; ``committed -> rolling_back -> rolled_back``. ``cancel`` is only\nlegal while the batch sits in ``parsed``, ``dry_run_ready`` or ``dry_run_failed``."
+      },
+      "BatchSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "org_id": {
+            "type": "string",
+            "title": "Org Id",
+            "description": "Owning organization id."
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id",
+            "description": "Owning site id."
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "description": "Business object described by the file."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Current lifecycle status."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "Original file name."
+          },
+          "file_size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "File Size",
+            "description": "File size in bytes."
+          },
+          "total_rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "description": "Rows parsed from the file."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "progress_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "description": "Coarse progress percentage."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Last status message, if any."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (UTC)."
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "User that created the batch."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp (UTC)."
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At",
+            "description": "Commit timestamp, if committed."
+          },
+          "rolled_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolled Back At",
+            "description": "Rollback timestamp, if rolled back."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "site_id",
+          "source_type",
+          "status",
+          "file_name",
+          "file_size",
+          "total_rows",
+          "counts",
+          "progress_percent",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BatchSummary",
+        "description": "Compact batch representation used by list responses."
+      },
+      "Body_create_import_api_imports_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Workbook (.xlsx/.xlsm) or CSV file."
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "description": "Business object described by the file."
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Site Id",
+            "description": "Site the rows belong to; must be inside the caller data scope."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "source_type",
+          "site_id"
+        ],
+        "title": "Body_create_import_api_imports_post"
+      },
+      "CancelRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Optional note recorded with the cancellation."
+          },
+          "skip_error_rows": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Error Rows",
+            "description": "Accepted for symmetry with commit; ignored by cancel."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CancelRequest",
+        "description": "Optional body of ``POST /api/imports/{id}/cancel``."
+      },
+      "CancelResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "org_id": {
+            "type": "string",
+            "title": "Org Id",
+            "description": "Owning organization id."
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id",
+            "description": "Owning site id."
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "description": "Business object described by the file."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Current lifecycle status."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "Original file name."
+          },
+          "file_size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "File Size",
+            "description": "File size in bytes."
+          },
+          "total_rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "description": "Rows parsed from the file."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "progress_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "description": "Coarse progress percentage."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Last status message, if any."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (UTC)."
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "User that created the batch."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp (UTC)."
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At",
+            "description": "Commit timestamp, if committed."
+          },
+          "rolled_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolled Back At",
+            "description": "Rollback timestamp, if rolled back."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "site_id",
+          "source_type",
+          "status",
+          "file_name",
+          "file_size",
+          "total_rows",
+          "counts",
+          "progress_percent",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CancelResponse",
+        "description": "Batch after it was cancelled."
+      },
+      "ColumnMatch": {
+        "properties": {
+          "source_column": {
+            "type": "string",
+            "title": "Source Column",
+            "description": "Header text found in the workbook."
+          },
+          "target_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Field",
+            "description": "Target field that was matched, if any."
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "description": "0-1 confidence of the automatic match."
+          },
+          "matched_by": {
+            "type": "string",
+            "title": "Matched By",
+            "description": "Strategy that produced the match: header_alias, header_normalised or manual."
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "Whether the target field is mandatory for the source type."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_column",
+          "confidence",
+          "matched_by",
+          "required"
+        ],
+        "title": "ColumnMatch",
+        "description": "Result of matching one workbook column to a target field."
+      },
+      "CommitRequest": {
+        "properties": {
+          "skip_error_rows": {
+            "type": "boolean",
+            "title": "Skip Error Rows",
+            "description": "Skip rows whose action is error instead of blocking the commit.",
+            "default": false
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Optional operator note stored with the batch."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CommitRequest",
+        "description": "Body of ``POST /api/imports/{id}/commit``."
+      },
+      "CommitResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "org_id": {
+            "type": "string",
+            "title": "Org Id",
+            "description": "Owning organization id."
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id",
+            "description": "Owning site id."
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "description": "Business object described by the file."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Current lifecycle status."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "Original file name."
+          },
+          "file_size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "File Size",
+            "description": "File size in bytes."
+          },
+          "total_rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "description": "Rows parsed from the file."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "progress_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "description": "Coarse progress percentage."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Last status message, if any."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (UTC)."
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "User that created the batch."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp (UTC)."
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At",
+            "description": "Commit timestamp, if committed."
+          },
+          "rolled_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolled Back At",
+            "description": "Rollback timestamp, if rolled back."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "site_id",
+          "source_type",
+          "status",
+          "file_name",
+          "file_size",
+          "total_rows",
+          "counts",
+          "progress_percent",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CommitResponse",
+        "description": "Batch after the commit job was scheduled."
+      },
+      "CreateImportResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "org_id": {
+            "type": "string",
+            "title": "Org Id",
+            "description": "Owning organization id."
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id",
+            "description": "Owning site id."
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "description": "Business object described by the file."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Current lifecycle status."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "Original file name."
+          },
+          "file_size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "File Size",
+            "description": "File size in bytes."
+          },
+          "total_rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "description": "Rows parsed from the file."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "progress_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "description": "Coarse progress percentage."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Last status message, if any."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (UTC)."
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "User that created the batch."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp (UTC)."
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At",
+            "description": "Commit timestamp, if committed."
+          },
+          "rolled_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolled Back At",
+            "description": "Rollback timestamp, if rolled back."
+          },
+          "file_checksum": {
+            "type": "string",
+            "title": "File Checksum",
+            "description": "SHA-256 of the uploaded file."
+          },
+          "sheets": {
+            "items": {
+              "$ref": "#/components/schemas/SheetInfo"
+            },
+            "type": "array",
+            "title": "Sheets",
+            "description": "Sheets discovered in the workbook."
+          },
+          "mapping_preview": {
+            "items": {
+              "$ref": "#/components/schemas/MappingPreview"
+            },
+            "type": "array",
+            "title": "Mapping Preview",
+            "description": "Automatic mapping preview per sheet."
+          },
+          "selected_sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Sheet",
+            "description": "Sheet selected for import."
+          },
+          "column_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Column Mapping",
+            "description": "Effective workbook column to target field mapping."
+          },
+          "mapping_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Mapping Revision",
+            "description": "Number of times the mapping was confirmed."
+          },
+          "unmatched_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched Columns",
+            "description": "Required target fields still without a column."
+          },
+          "skip_error_rows": {
+            "type": "boolean",
+            "title": "Skip Error Rows",
+            "description": "Whether error rows were skipped at commit time."
+          },
+          "rollback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rollback Reason",
+            "description": "Reason recorded for the last rollback."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At",
+            "description": "Timestamp at which the last job finished."
+          },
+          "parse_summary": {
+            "$ref": "#/components/schemas/ParseSummary",
+            "description": "Summary of what the parser found."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "site_id",
+          "source_type",
+          "status",
+          "file_name",
+          "file_size",
+          "total_rows",
+          "counts",
+          "progress_percent",
+          "created_at",
+          "updated_at",
+          "file_checksum",
+          "sheets",
+          "mapping_preview",
+          "mapping_revision",
+          "skip_error_rows",
+          "parse_summary"
+        ],
+        "title": "CreateImportResponse",
+        "description": "Response of the upload endpoint: the batch plus parse results."
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stable machine readable error code, e.g. INVALID_STATE."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human readable, user facing explanation."
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail",
+            "description": "Structured context such as the offending field or current status; {} when there is nothing to add."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "detail"
+        ],
+        "title": "ErrorBody",
+        "description": "Machine readable error payload returned by the API."
+      },
+      "ImportRowPreview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Row id (UUID)."
+          },
+          "row_number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Row Number",
+            "description": "1-based row number inside the sheet."
+          },
+          "sheet_name": {
+            "type": "string",
+            "title": "Sheet Name",
+            "description": "Sheet the row was read from."
+          },
+          "business_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Key",
+            "description": "Value of the business key column."
+          },
+          "action": {
+            "$ref": "#/components/schemas/RowAction",
+            "description": "Proposed action for this row."
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity",
+            "description": "Worst severity of the row issues."
+          },
+          "issue_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Issue Codes",
+            "description": "Distinct issue codes on this row."
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "type": "array",
+            "title": "Issues",
+            "description": "Issues raised for this row."
+          },
+          "raw_data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Raw Data",
+            "description": "Raw cell values keyed by header."
+          },
+          "mapped_data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Mapped Data",
+            "description": "Normalised values keyed by target field."
+          },
+          "diff": {
+            "$ref": "#/components/schemas/RowDiff",
+            "description": "Proposed change set."
+          },
+          "committed": {
+            "type": "boolean",
+            "title": "Committed",
+            "description": "Whether the row has been written by a commit."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "row_number",
+          "sheet_name",
+          "action",
+          "severity",
+          "diff",
+          "committed"
+        ],
+        "title": "ImportRowPreview",
+        "description": "One preview row with its reconciliation decision."
+      },
+      "MappingPreview": {
+        "properties": {
+          "sheet_name": {
+            "type": "string",
+            "title": "Sheet Name",
+            "description": "Sheet the preview refers to."
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnMatch"
+            },
+            "type": "array",
+            "title": "Matches",
+            "description": "Per-column match results."
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Required",
+            "description": "Required target fields with no matched column."
+          },
+          "unmapped_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmapped Columns",
+            "description": "Workbook columns not used by the mapping."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sheet_name",
+          "matches",
+          "missing_required",
+          "unmapped_columns"
+        ],
+        "title": "MappingPreview",
+        "description": "Automatic mapping result for the recommended sheet."
+      },
+      "MappingResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Batch status after the update."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision",
+            "description": "Mapping revision stored."
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/SheetInfo",
+            "description": "Selected sheet."
+          },
+          "column_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Column Mapping",
+            "description": "Effective target field to workbook column mapping."
+          },
+          "unmatched_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched Columns",
+            "description": "Required target fields still without a column."
+          },
+          "rows_rescored": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rows Rescored",
+            "description": "Preview rows re-scored with the new mapping."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Timestamp of the update (UTC)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "revision",
+          "sheet",
+          "column_mapping",
+          "unmatched_columns",
+          "rows_rescored",
+          "updated_at"
+        ],
+        "title": "MappingResponse",
+        "description": "Result of a mapping confirmation."
+      },
+      "MappingUpdateRequest": {
+        "properties": {
+          "sheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetSelection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sheet to import; omit to keep the current one."
+          },
+          "mapping_override": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Mapping Override",
+            "description": "Manual corrections keyed by target field; value is the workbook column or null to unmap."
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "description": "Confirm the mapping so the batch becomes ready for dry-run.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MappingUpdateRequest",
+        "description": "Body of ``PUT /api/imports/{id}/mapping``."
+      },
+      "Page_BatchSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Items on the current page."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page",
+            "description": "1-based page number."
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "description": "Items per page."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total",
+            "description": "Total matching items across all pages."
+          },
+          "total_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Pages",
+            "description": "Number of pages for the current filters."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "total_pages"
+        ],
+        "title": "Page[BatchSummary]"
+      },
+      "ParseSummary": {
+        "properties": {
+          "sheet_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sheet Count",
+            "description": "Number of sheets in the workbook."
+          },
+          "selected_sheet": {
+            "type": "string",
+            "title": "Selected Sheet",
+            "description": "Sheet chosen automatically as the import source."
+          },
+          "rows_parsed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rows Parsed",
+            "description": "Data rows read from the selected sheet."
+          },
+          "rows_stored": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rows Stored",
+            "description": "Rows persisted for preview (bounded by IMPORT_PARSE_PREVIEW_ROWS)."
+          },
+          "columns_matched": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Columns Matched",
+            "description": "Columns that matched a target field."
+          },
+          "columns_unmatched": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Columns Unmatched",
+            "description": "Columns that did not match any target field."
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Required",
+            "description": "Required target fields without a column."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Non blocking warnings raised during parsing."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sheet_count",
+          "selected_sheet",
+          "rows_parsed",
+          "rows_stored",
+          "columns_matched",
+          "columns_unmatched",
+          "missing_required"
+        ],
+        "title": "ParseSummary",
+        "description": "Short description of the parse outcome shown right after upload."
+      },
+      "ProgressResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Current lifecycle status."
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase",
+            "description": "Machine readable phase: parse, dry_run, commit, rollback or idle."
+          },
+          "processed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Processed",
+            "description": "Rows processed so far."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total",
+            "description": "Rows to process in total."
+          },
+          "percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent",
+            "description": "processed / total as an integer percentage."
+          },
+          "eta_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Seconds",
+            "description": "Rough remaining time in seconds, when known."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Last status message."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Timestamp of the last persisted update (UTC)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "phase",
+          "processed",
+          "total",
+          "percent",
+          "counts",
+          "updated_at"
+        ],
+        "title": "ProgressResponse",
+        "description": "Polling payload of ``GET /api/imports/{id}/progress``."
+      },
+      "ReportFormat": {
+        "type": "string",
+        "enum": [
+          "json",
+          "xlsx"
+        ],
+        "title": "ReportFormat",
+        "description": "Download format accepted by the report endpoint."
+      },
+      "ReportResponse": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/BatchSummary",
+            "description": "Batch the report describes."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At",
+            "description": "Report generation timestamp (UTC)."
+          },
+          "format": {
+            "$ref": "#/components/schemas/ReportFormat",
+            "description": "Format of this payload."
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename",
+            "description": "File name that the same report would use when downloaded as xlsx."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSection"
+            },
+            "type": "array",
+            "title": "Sections",
+            "description": "Report sections."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "batch",
+          "generated_at",
+          "format",
+          "filename",
+          "summary",
+          "sections"
+        ],
+        "title": "ReportResponse",
+        "description": "JSON body of ``GET /api/imports/{id}/report?format=json``."
+      },
+      "ReportSection": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Section name."
+          },
+          "values": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Rows of the section."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "values"
+        ],
+        "title": "ReportSection",
+        "description": "One report section (summary, issues by code, per sheet)."
+      },
+      "RollbackRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "description": "Mandatory justification for the rollback."
+          },
+          "skip_error_rows": {
+            "type": "boolean",
+            "title": "Skip Error Rows",
+            "description": "Kept for symmetry; rollback reverts committed rows only.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RollbackRequest",
+        "description": "Body of ``POST /api/imports/{id}/rollback``."
+      },
+      "RollbackResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Batch id (UUID)."
+          },
+          "org_id": {
+            "type": "string",
+            "title": "Org Id",
+            "description": "Owning organization id."
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id",
+            "description": "Owning site id."
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "description": "Business object described by the file."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchStatus",
+            "description": "Current lifecycle status."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "Original file name."
+          },
+          "file_size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "File Size",
+            "description": "File size in bytes."
+          },
+          "total_rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "description": "Rows parsed from the file."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Row counters."
+          },
+          "progress_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "description": "Coarse progress percentage."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Last status message, if any."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (UTC)."
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "User that created the batch."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp (UTC)."
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At",
+            "description": "Commit timestamp, if committed."
+          },
+          "rolled_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolled Back At",
+            "description": "Rollback timestamp, if rolled back."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "site_id",
+          "source_type",
+          "status",
+          "file_name",
+          "file_size",
+          "total_rows",
+          "counts",
+          "progress_percent",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RollbackResponse",
+        "description": "Batch after the rollback job was scheduled."
+      },
+      "RowAction": {
+        "type": "string",
+        "enum": [
+          "create",
+          "update",
+          "skip",
+          "error"
+        ],
+        "title": "RowAction",
+        "description": "What reconciliation will do with a single row."
+      },
+      "RowDiff": {
+        "properties": {
+          "change_type": {
+            "$ref": "#/components/schemas/RowAction",
+            "description": "Kind of change proposed."
+          },
+          "matched_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched By",
+            "description": "How the existing record was found, if any."
+          },
+          "existing_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Id",
+            "description": "Identifier of the matched existing record."
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/RowDiffEntry"
+            },
+            "type": "array",
+            "title": "Changes",
+            "description": "Field level differences."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "change_type"
+        ],
+        "title": "RowDiff",
+        "description": "Change set proposed for a row."
+      },
+      "RowDiffEntry": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "Target field name."
+          },
+          "before": {
+            "title": "Before",
+            "description": "Current value in the target system."
+          },
+          "after": {
+            "title": "After",
+            "description": "Value proposed by the file."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "RowDiffEntry",
+        "description": "Single field difference between the incoming and the existing record."
+      },
+      "RowIssue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Issue code, e.g. REQUIRED_MISSING or DUPLICATE_IN_FILE."
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity",
+            "description": "Severity of this issue."
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field",
+            "description": "Target field the issue refers to."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human readable explanation."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "RowIssue",
+        "description": "One validation issue attached to a row."
+      },
+      "RowListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowPreview"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Items on the current page."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page",
+            "description": "1-based page number."
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "description": "Items per page."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total",
+            "description": "Total matching items across all pages."
+          },
+          "total_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Pages",
+            "description": "Number of pages for the current filters."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BatchCounts",
+            "description": "Counters of the whole batch (not only the filtered slice)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "total_pages",
+          "summary"
+        ],
+        "title": "RowListResponse",
+        "description": "Paginated row preview."
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ],
+        "title": "Severity",
+        "description": "Worst severity observed on a row."
+      },
+      "SheetInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Sheet name as it appears in the workbook."
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Index",
+            "description": "0-based position of the sheet in the workbook."
+          },
+          "header_row": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Header Row",
+            "description": "1-based row number that holds the header."
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns",
+            "description": "Column header names in workbook order."
+          },
+          "data_row_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Data Row Count",
+            "description": "Number of data rows below the header."
+          },
+          "sample_rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Sample Rows",
+            "description": "Up to three raw sample rows used for quick inspection."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "index",
+          "header_row",
+          "columns",
+          "data_row_count"
+        ],
+        "title": "SheetInfo",
+        "description": "One worksheet discovered in an uploaded workbook."
+      },
+      "SheetSelection": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Sheet name to import."
+          },
+          "header_row": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Header Row",
+            "description": "1-based header row inside the sheet.",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SheetSelection",
+        "description": "Sheet chosen for the import."
+      },
+      "SourceType": {
+        "type": "string",
+        "enum": [
+          "member_company",
+          "member_contact",
+          "resource_asset"
+        ],
+        "title": "SourceType",
+        "description": "Business object described by an uploaded file."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "imports",
+      "description": "Historical data cleaning and import tasks."
+    }
+  ]
+}

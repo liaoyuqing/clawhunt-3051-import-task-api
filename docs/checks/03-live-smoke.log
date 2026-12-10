@@ -1,0 +1,10 @@
+$ SMOKE_HOST=<loopback address> python scripts/live_smoke.py 8137
+(DATABASE_URL supplied through the environment; a throw-away schema is created and dropped)
+
+GET /healthz -> 200 {"status":"ok"}
+GET /openapi.json -> 200, 11 import operations
+GET /api/imports -> 200 {'items': [], 'page': 1, 'page_size': 20, 'total': 0, 'total_pages': 0}
+GET /api/imports/{id} -> 404 {'code': 'NOT_FOUND', 'message': 'Import batch not found.', 'detail': {'id': '6c630510-702e-426b-95ac-000a2040659b'}}
+POST /api/imports (no file) -> 422 VALIDATION_ERROR
+POST /api/imports/{id}/cancel -> 404 NOT_FOUND
+RESULT: OK

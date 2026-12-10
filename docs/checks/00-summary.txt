@@ -1,0 +1,24 @@
+Import task module (S2-IMP-009) - verification record
+
+01-openapi.log       python scripts/export_openapi.py -> docs/api/openapi.json, 10 paths / 11 operations
+02-pytest.log        python -m pytest -q (real PostgreSQL 16, schema per session) -> 83 passed
+03-live-smoke.log    python scripts/live_smoke.py 8123 (uvicorn on loopback, httpx probes) -> RESULT: OK
+04-acceptance.log    AC1 openapi / AC2 cancel after commit / AC3 rows?action=error / AC4 report xlsx -> 19 passed
+
+Acceptance criteria
+  AC1 11 import operations are in the exported OpenAPI document with request and response models
+      -> docs/api/openapi.json; tests/test_openapi.py (9 tests) walks every operation
+  AC2 cancel on a committed batch returns 409 INVALID_STATE
+      -> tests/test_commit.py::test_commit_closes_the_batch_against_cancel
+  AC3 rows?action=error returns error rows only
+      -> tests/test_rows.py::test_rows_filter_action_error_returns_only_error_rows
+  AC4 report?format=xlsx returns the workbook media type and a file name
+      -> tests/test_report.py (7 tests, incl. formula neutralisation)
+
+Command reference
+  export TEST_DATABASE_URL=postgresql+psycopg://<user>:<password>@<host>:<port>/<database>
+  python -m pytest -q
+  python scripts/live_smoke.py 8123
+  python scripts/export_openapi.py
+
+Run at 2026-12-10; Python 3.11, PostgreSQL 16.
