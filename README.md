@@ -71,11 +71,80 @@ app/services/parse_service.py  workbook parsing, header matching, overrides
 app/services/reconcile.py      normalisation, validation, duplicate detection, diffing
 app/services/report.py         JSON and XLSX report builders
 app/services/existing_index.py seam to the member master data (local SQL provider)
+app/deps/identity.py          seam to the IAM module (S2-IAM): roles and site scope
 app/models/tables.py           batches, mappings, rows, target records
 tests/                         83 tests, all against a real PostgreSQL instance
 scripts/live_smoke.py          boots uvicorn and exercises the routes over HTTP
 scripts/export_openapi.py      writes docs/api/openapi.json without a database
 ```
+
+## Identity and permissions (S2-IAM) integration point
+*与身份权限模块（S2-IAM）的对接点 — the stub lives in `app/deps/identity.py`.*
+
+The current user, its organization and its site scope reach the handlers through
+FastAPI dependency injection: every route declares `principal: PrincipalDep` and
+never reads a token, a header or a global itself. `app/deps/identity.py` is the
+only module that knows where that principal comes from, so wiring the real S2-IAM
+provider is a change to this one file — no route, service, schema or OpenAPI
+description changes. The shipped build is a stub: `get_current_principal` ignores
+the bearer token and returns one synthetic principal that holds every `import:*`
+role and two sites.
+
+**What the production provider has to return.** `Principal` is a frozen
+dataclass; the provider fills it from the S2-IAM session or token (introspection
+endpoint or JWT verification), and nothing else is needed:
+
+| Field | Type | Comes from | Consumed by |
+| --- | --- | --- | --- |
+| `user_id` | `uuid.UUID` | the authenticated subject | `created_by` on the batch and its mapping revisions |
+| `org_id` | `uuid.UUID` | the tenant of the session | `ImportBatch.org_id == principal.org_id` on every read and write; stored on each new batch |
+| `site_ids` | `tuple[uuid.UUID, ...]` | the data scope granted to the caller | `ImportBatch.site_id.in_(principal.site_ids)` on every read; `assert_site()` on upload |
+| `roles` | `tuple[str, ...]` | platform roles mapped to module permissions | `assert_role()` at the top of every handler |
+
+**How `assert_role` / `assert_site` map to real roles and data scope.** A route
+declares one of three permission codes: `import:read` (list, detail, rows,
+progress, report), `import:write` (upload, mapping, dry-run, commit, cancel) or
+`import:admin` (rollback). `assert_role(code)` passes when the code is in
+`roles`, or when the caller holds `import:admin`; otherwise it answers
+`403 FORBIDDEN` with `detail.required_role`. The platform-to-code mapping stays
+in S2-IAM — an organization administrator maps to `import:admin`, a site
+operator or data steward to `import:write`, an auditor to `import:read` — and
+the module only compares the resulting codes. `assert_site(site_id)` passes when
+the site is inside `site_ids`; upload is the only handler that receives a site
+id from the client, everywhere else the scope is a query filter, so a batch of
+another site or organization answers `404` instead of disclosing that it exists.
+
+**Failure behaviour.** No token, an expired token or an unknown session is
+answered before the handler runs with `401 UNAUTHENTICATED` and
+`detail = {"scheme": "Bearer"}` (`AuthenticationRequiredError` in
+`app/core/errors.py`); an authenticated caller without the required role, or
+outside the site scope, gets `403 FORBIDDEN` with `detail.required_role` or
+`detail.site_id`. Both use the shared `{code, message, detail}` envelope, and
+every operation lists 401 and 403 in its OpenAPI responses. While the stub is in
+place, `IAM_TRUST_HEADER=1` makes the dependency refuse the request with
+`501 IAM_PROVIDER_PENDING` instead of trusting impersonation headers.
+
+**The replacement in full.** Stub and production provider share one signature
+and one return type, so the swap is the body of one function:
+
+```python
+def get_current_principal(authorization: str | None = Header(default=None)) -> Principal:
+    claims = iam.introspect(bearer_token(authorization))  # S2-IAM session/token endpoint
+    if claims is None:                                   # missing, expired or revoked
+        raise AuthenticationRequiredError("Missing or invalid credentials.")
+    return Principal(
+        user_id=claims.user_id, org_id=claims.org_id,
+        site_ids=tuple(claims.site_ids), roles=tuple(claims.roles),
+    )
+```
+
+`Principal.assert_role` and `Principal.assert_site` already raise the right
+envelope, and the repositories already filter by `org_id` and `site_ids`, so
+nothing else moves. A test can also install a different principal through
+`app.dependency_overrides[get_current_principal]` without touching production
+code. This is the third seam next to the two listed under Layout and Known
+limits — `DatabaseExistingIndexProvider` for member master data and the
+thread-pool runner for background jobs — and, like them, it is one file.
 
 ## Tests
 
@@ -99,5 +168,7 @@ live smoke run and the acceptance-criteria selection.
 - `DatabaseExistingIndexProvider` stores the current member state in
   `import_target_records`. The production member master data service replaces this one
   class; nothing else in the module knows where the target records live.
+- `app/deps/identity.py` answers with one synthetic principal; the production S2-IAM
+  provider replaces that one file (see the section above).
 - Uploaded files stay in `<storage_root>/<batch_id>/`; there is no retention policy yet.
 - `GET /api/imports/{id}/report` streams the workbook in one response (no range requests).
